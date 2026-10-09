@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="Current" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7E3B1C4A-5D2F-4B18-9A6E-1F0C2D3E4A51}</ProjectGuid>
+    <RootNamespace>TestACString</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>Driver</ConfigurationType>
+    <DriverType>WDM</DriverType>
+    <PlatformToolset>WindowsKernelModeDriver10.0</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+    <TargetName>TestACString</TargetName>
+    <UseDebugLibraries Condition="'$(Configuration)' == 'Debug'">true</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)' == 'Release'">false</UseDebugLibraries>
+    <!-- No INF: the driver is loaded by hand with `sc create` (see the plan's appendix). -->
+    <SupportsPackaging>false</SupportsPackaging>
+    <!-- WDK 10.0.26100 ships only Microsoft.DriverKit.Build.Tasks.17.0.dll, but its targets
+         pick that assembly with $(VisualStudioVersion), which MSBuild 18 reports as 18.0.
+         Pinning it to 17.0 makes the WDK's own task assembly resolvable; VCTargetsPath was
+         already resolved by Microsoft.Cpp.Default.props, so the v180 toolset is unaffected. -->
+    <VisualStudioVersion>17.0</VisualStudioVersion>
+    <!-- Release builds get /d1nodatetime (WindowsDriver.Common.props) unless this is 1, which
+         removes __DATE__/__TIME__ from the preprocessor.  xorstr derives its compile-time key
+         from __TIME__, and that key is meant to vary per build, so keep the clock.  Cost: the
+         release .sys is no longer byte-for-byte reproducible. -->
+    <ALLOW_DATE_TIME>1</ALLOW_DATE_TIME>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <!-- Musa props must follow Microsoft.Cpp.props: WindowsDriver.KernelMode.props resets
+       IncludePath/LibraryPath wholesale, so the package paths have to come afterwards.
+       Import order follows the dependency chain: Musa.Runtime -> Musa.Core -> Musa.CoreLite
+       -> Musa.Veil. -->
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.Veil\build\native\config\Musa.Veil.Config.props" />
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.CoreLite\build\native\Config\Musa.CoreLite.Config.props" />
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.Core\build\native\Config\Musa.Core.Config.props" />
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.Runtime\build\native\Config\Musa.Runtime.Config.props" />
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <AdditionalIncludeDirectories>$(ProjectDir)include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <!-- /utf-8 is load bearing: the const char* entry points are defined as UTF-8. -->
+      <AdditionalOptions>/utf-8 %(AdditionalOptions)</AdditionalOptions>
+      <PreprocessorDefinitions>AC_BUILD_KERNEL;AC_ENABLE_SELFTEST;JM_XORSTR_DISABLE_AVX_INTRINSICS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+    </ClCompile>
+    <!-- WDK 10.0.26100 defaults the digest algorithm only in its ARM64 props; without this
+         SignTool refuses to run ("No file digest algorithm specified"). -->
+    <DriverSign>
+      <FileDigestAlgorithm>sha256</FileDigestAlgorithm>
+    </DriverSign>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="src\DriverMain.cpp" />
+    <ClCompile Include="src\ac_selftest.cpp" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ClInclude Include="src\ac_selftest.h" />
+    <ClInclude Include="include\ac\ACString.h" />
+    <ClInclude Include="include\ac\ACString.inl" />
+    <ClInclude Include="include\ac\compat\xorstr.hpp" />
+    <ClInclude Include="include\ac\detail\buffer.h" />
+    <ClInclude Include="include\ac\detail\cipher.h" />
+    <ClInclude Include="include\ac\detail\nt.h" />
+    <ClInclude Include="include\ac\detail\port.h" />
+    <ClInclude Include="include\ac\detail\state.h" />
+  </ItemGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+
+  <!-- Musa targets must follow Microsoft.Cpp.targets so the libraries land last in the
+       dependency list. -->
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.CoreLite\build\native\Config\Musa.CoreLite.Config.targets" />
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.Core\build\native\Config\Musa.Core.Config.targets" />
+  <Import Project="$(ProjectDir)ThirdParty\musa\Musa.Runtime\build\native\Config\Musa.Runtime.Config.targets" />
+</Project>

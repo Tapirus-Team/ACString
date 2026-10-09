@@ -1,0 +1,16 @@
+ThirdParty/musa/
+x64/
+Debug/
+Release/
+.vs/
+*.user
+*.log
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.tlog
+*.iobj
+*.ipdb
+*.sys
+*.exe
